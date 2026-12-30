@@ -1,40 +1,27 @@
-# SuperLyricX Plugin Template
+# 酷狗音乐和酷狗概念版 · SuperLyricX
 
-Official `.slxp` plugin development template for [SuperLyricX](https://github.com/HChenX/SuperLyricX).
+通过Hook的方式为SuperLyricX 提供 酷狗音乐和酷狗概念版 的歌词
 
-## Core Principles
+插件 `hk.uwu.slx.kugou` 接收酷狗播放服务提供的歌词，由 SuperLyricX 解析 KRC 文本及 KRC、LRC 文件。逐字时间和译文取决于原始歌词。
 
-- **Unified HookTool 4.0 Toolchain**: Write hooks directly using `HookTool 4.0` DSL (`hook(...) { method(...) { before/after } }`, `Reflect.*`, `HookFactory`) — **no DexKit wrapper required** for unobfuscated classes! Use `context.dexKit` ONLY when locating obfuscated descriptors, then still hook via HookTool 4.0.
-- **Strict Kind Boundaries & Decoupled `APP_HOOK` Auto-Hold**:
-  - **`APP_HOOK`**: Runs only inside target music app processes (`entries.resolver` is disallowed). Pure `APP_HOOK` plugins can declare `appHookPolicy` in `slxp-plugin-manifest.json` (and/or call `context.bridge.setAutoHoldPolicy(...)` dynamically) so SuperLyricX holds its built-in online/audio search on track switch without needing a companion `RESOLVER` class.
-  - **`RESOLVER`**: Runs only inside SuperLyricX's isolated `:plugin` process with zero LSPosed scopes (`entries.appHook`, `appHookPolicy`, and hook-only permissions `HOOK_TARGET_APP` / `DEXKIT` are strictly forbidden).
-  - **`HYBRID`**: Use when a plugin combines lightweight in-app hooks with an isolated `:plugin` resolver — `AppHookPlugin` can forward extracted song IDs/tokens to its own `LyricResolverPlugin.onAppHookMessage(...)` via `context.bridge.sendToResolver(...)` (authenticated and relayed by `system_server`) so network fetches run outside the target music app.
-- **Explicit Scope Declaration**: Every plugin (both `APP_HOOK`/`HYBRID` and `RESOLVER`) **must** declare non-empty `targetPackages` in `slxp-plugin-manifest.json`.
-  - For `APP_HOOK`/`HYBRID`: list concrete music app packages; SuperLyricX proactively prompts the user and uses libxposed 102 `requestScope` on install/enable, and automatically calls `removeScope` (reference-counted) on disable/uninstall.
-  - For `RESOLVER`: list concrete packages or `["*"]`; SuperLyricX checks conflicts without requesting LSPosed hook scopes.
-- **Organic Engine Interaction & Single Publisher**: Plugins never publish directly to `SuperLyricApi` v3/v4. Plugins submit lyrics (`submitLyric`/`submitRawLyric`), hold tracks (`holdTrack`), borrow core online lookup (`fetchOnlineLyrics`), opt into core offset calibration, or delegate back to core (`Proceed`/`releaseToCore`), while SuperLyricX arbitrates and remains the sole publisher.
-- **Zero-PR Organization Publishing**: Submit a one-time onboarding issue at [SuperLyricX-Plugins/submission](https://github.com/SuperLyricX-Plugins/submission) to receive your dedicated repository `SuperLyricX-Plugins/<plugin-id>` with `maintain` permissions. Every GitHub Release containing a `.slxp` asset is indexed automatically!
+## 使用
 
-## Quick Start
+1. 在 SuperLyricX 的插件页面点击右上角 `+`，导入 `.slxp` 并启用。
+2. 确认 LSPosed 作用域包含你使用的酷狗音乐（`com.kugou.android`）或酷狗概念版（`com.kugou.android.lite`），完全退出并重新打开对应应用。
+3. 播放有同步歌词的歌曲。需要校准播放延迟时，在插件设置中开启歌词偏移校准。
 
-1. Request your org repository via [SuperLyricX-Plugins/submission](https://github.com/SuperLyricX-Plugins/submission) (or click **Use this template** for local experiments).
-2. Edit `slxp-plugin-manifest.json` (`id` must match your org repo name, e.g., `com.example.slx.applemusic`, and declare non-empty `targetPackages`).
-3. Implement `AppHookPlugin` (with HookTool 4.0 DSL) and/or `LyricResolverPlugin` under `src/main/kotlin/`.
-4. Build your `.slxp` package:
+插件按播放哈希核对当前曲目，不从其他曲库匹配同名歌曲。切歌等待窗口为 3.5 秒，之后仍可接收当前歌曲的迟到歌词。仅当酷狗明确报告无歌词时才提交纯音乐状态；无法确认曲目、文件不可读或解析失败时不提交。
+
+## 本地构建
+
+准备 JDK 21、Android SDK 36 和 Build Tools，配置 `ANDROID_HOME` 或在 `local.properties` 设置 `sdk.dir`。
 
 ```bash
-./gradlew packageSlxp
+./gradlew checkLicenseHeaders testDebugUnitTest packageSlxp
 ```
 
-The output `.slxp` archive and `.sha256` checksum are written to `build/outputs/slxp/`.
+插件和校验文件输出到 `build/outputs/slxp/`。Windows 可使用 `gradlew.bat`。
 
-5. Test locally in SuperLyricX via **Plugins -> Top-right `+` (Import `.slxp`)**.
-6. Push a Git tag (e.g. `git tag v1.0.0 && git push --tags`) to publish your GitHub Release — `SuperLyricX-Plugins/submission` automatically validates and updates `index.json`!
+## 许可
 
-## License & Automatic Copyright Headers
-
-- This template repository is licensed under the **[MIT License](./LICENSE)**.
-- Plugins created from this template are free to use any open-source license you prefer (MIT, Apache-2.0, GPL-3.0, etc.) — update `LICENSE` and `defaultTemplateLicenseHeader` in `build.gradle.kts` accordingly.
-- Automatic copyright header tasks are built in:
-  - `./gradlew applyLicenseHeaders` — inserts or updates the SPDX copyright header across all `.kt`/`.java` files under `src/`.
-  - `./gradlew checkLicenseHeaders` — verifies all source files carry the expected header (also runs as part of `./gradlew check`).
+本插件使用 [GPL-3.0](LICENSE)。SuperLyricX 构建模板保留其 [MIT 许可](LICENSE-MIT)。
